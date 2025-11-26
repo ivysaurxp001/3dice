@@ -296,11 +296,15 @@ export const finalizeSettle = async (
 
         // Get encrypted payout handle
         const encPayoutHandle = await contract.getEncryptedPayoutHandle(roundId);
+        
+        // Convert handle to string if it's bigint
+        const handleStr = typeof encPayoutHandle === 'bigint' 
+            ? encPayoutHandle.toString() 
+            : encPayoutHandle;
 
         // Public decrypt (no signature needed)
-        const result = await instance.publicDecrypt([
-            { handle: encPayoutHandle.toString(), contractAddress: checksummedContractAddress }
-        ]);
+        // Format: array of handle strings (same as example script)
+        const result = await instance.publicDecrypt([handleStr]);
 
         // Finalize on-chain
         const tx = await contract.finalizeSettle(

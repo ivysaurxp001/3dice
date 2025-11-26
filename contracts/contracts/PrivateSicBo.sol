@@ -117,9 +117,10 @@ contract PrivateSicBo is ZamaEthereumConfig {
         _validateBet(betType, a, b);
 
         // Roll 3 dice encrypted (values in [1..6])
-        euint8 d1 = _rollDie();
-        euint8 d2 = _rollDie();
-        euint8 d3 = _rollDie();
+        // Each die gets unique entropy to avoid correlation
+        euint8 d1 = _rollDie(1);
+        euint8 d2 = _rollDie(2);
+        euint8 d3 = _rollDie(3);
 
         // Compute encrypted payout quantity in tokens (euint64)
         euint64 encPayoutWei = _computeEncryptedPayoutWei(betType, a, b, d1, d2, d3, stakeAmount);
@@ -263,20 +264,38 @@ contract PrivateSicBo is ZamaEthereumConfig {
      * @dev Generate encrypted dice in [1..6].
      *      Note: Uses block-based pseudo-randomness for simplicity.
      *      For production, consider using VRF or commit-reveal scheme.
+     * @param dieIndex Index of the die (1, 2, or 3) to add unique entropy
      */
-    function _rollDie() internal returns (euint8) {
-        // Use block-based pseudo-randomness
+    function _rollDie(uint8 dieIndex) internal returns (euint8) {
+        // Use block-based pseudo-randomness with unique entropy per die
         // This is deterministic but unpredictable before the block is mined
-        uint256 seed = uint256(keccak256(abi.encodePacked(
+        // Using hash chain to create independent seeds for each die
+        
+        // Base seed with multiple entropy sources
+        uint256 baseSeed = uint256(keccak256(abi.encodePacked(
             block.timestamp, 
             block.prevrandao, 
             _counter, 
             msg.sender,
-            block.number
+            block.number,
+            blockhash(block.number - 1),
+            block.gaslimit,
+            gasleft()  // Runtime entropy
         )));
         
-        // Generate value in [1..6]
-        uint8 randomValue = uint8((seed % 6) + 1);
+        // Create independent seed for each die using hash chain
+        // Each die gets a different hash iteration to ensure independence
+        uint256 seed = baseSeed;
+        for (uint8 i = 0; i < dieIndex; i++) {
+            seed = uint256(keccak256(abi.encodePacked(seed, dieIndex, i)));
+        }
+        
+        // Additional mixing with dieIndex
+        seed = uint256(keccak256(abi.encodePacked(seed, dieIndex * 0x1234567890ABCDEF)));
+        
+        // Generate value in [1..6] using better distribution
+        // Use higher bits for better randomness
+        uint8 randomValue = uint8((seed >> (dieIndex * 8)) % 6) + 1;
         
         // Convert to encrypted euint8
         return FHE.asEuint8(randomValue);
@@ -303,6 +322,10 @@ contract PrivateSicBo is ZamaEthereumConfig {
      *      payout = 0 if lose; else payout = stakeWei * multiplier (multiplier includes stake return).
      *
      *      For settle, we only need to publicly decrypt this ONE ciphertext.
+     *      
+     *      Note: Due to euint64 limitation, stake must be <= type(uint64).max.
+     *      For tokens with 18 decimals, max stake is ~18.4 tokens.
+     *      For larger stakes, consider using a different approach or scaling.
      */
     function _computeEncryptedPayoutWei(
         BetType betType,
@@ -313,7 +336,13 @@ contract PrivateSicBo is ZamaEthereumConfig {
         euint8 d3,
         uint256 stakeWei
     ) internal returns (euint64) {
-        require(stakeWei <= type(uint64).max, "Stake too large");
+        // Limit stake to fit in euint64 (uint64.max = 18,446,744,073,709,551,615)
+        // For 18-decimal tokens: max ~18.4 tokens
+        // We'll use a safe limit of 18 tokens to maximize betting range
+        uint256 maxStake = 18 * 10**18; // 18 tokens with 18 decimals
+        require(stakeWei > 0, "Stake must be greater than 0");
+        require(stakeWei <= maxStake, "Stake too large (max 18 tokens)");
+        require(stakeWei <= type(uint64).max, "Stake exceeds uint64 limit");
 
         euint64 stake = FHE.asEuint64(uint64(stakeWei));
         euint64 zero = FHE.asEuint64(0);

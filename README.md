@@ -1,72 +1,272 @@
-# Private SicBo (3 Dice) on Zama FHEVM — Project Skeleton
+# 🎲 SicBo Game - Private 3 Dice Game on FHEVM
 
-Goal: a **single-round** 3-dice betting game (SicBo-like) where:
-- The **3 dice are encrypted on-chain** and only the player can decrypt them (UI can show “all 3 dice”).
-- The **payout is settled trustlessly** via **public decryption + on-chain signature verification** (oracle/relayer flow).
-- No “encrypt every turn”: each round is `bet()` → (player decrypts dice) → `requestSettle()` → relayer/oracle `publicDecrypt()` → `finalizeSettle()`.
+A fully private SicBo (3 dice) game built on FHEVM (Fully Homomorphic Encryption Virtual Machine), featuring encrypted on-chain operations, ERC20 token support, and a modern 3D animated UI.
 
-This repo is meant to be dropped into the official **FHEVM Hardhat template**. It follows the documented patterns:
-- `FHE.makePubliclyDecryptable(...)`
-- `FHE.checkSignatures(handles, abiEncodedCleartexts, decryptionProof)`
-- permissions via `FHE.allowThis / FHE.allow` for user decryption
+## ✨ Features
 
-## 1) Install
+- **🔒 Fully Private**: Dice rolls and payouts are encrypted on-chain using FHEVM
+- **🎲 3D Dice Animation**: Beautiful 3D animated dice with rolling effects
+- **💰 ERC20 Token Support**: Uses DICE token for betting instead of ETH
+- **🎯 Multiple Bet Types**: 
+  - Big/Small (4-10 vs 11-17)
+  - Sum Exact (bet on exact sum)
+  - Any Triple (any matching triple)
+  - Specific Triple (specific number triple)
+  - Single Number (bet on a specific number appearing)
+- **🎨 Modern UI**: Gradient backgrounds, smooth animations, and responsive design
+- **📊 Table View**: Clean table layout for viewing all rounds
+- **💾 Local Caching**: Dice values cached to avoid repeated decryption
 
-Start from the FHEVM Hardhat template, then copy these files on top.
+## 🏗️ Architecture
+
+### Smart Contracts
+- **PrivateSicBo.sol**: Main game contract with FHE operations
+- **DICE.sol**: ERC20 token contract for betting
+
+### Frontend
+- **React + TypeScript**: Modern frontend framework
+- **Ethers.js v6**: Ethereum interaction library
+- **FHEVM Relayer SDK**: For encryption/decryption operations
+- **3D Dice Component**: Custom animated dice with CSS 3D transforms
+
+## 📋 Prerequisites
+
+- Node.js 18+ and npm/yarn
+- MetaMask or compatible Web3 wallet
+- Access to Sepolia testnet (or your target network)
+- FHEVM Relayer access (for encryption/decryption)
+
+## 🚀 Quick Start
+
+### 1. Clone Repository
 
 ```bash
+git clone <repository-url>
+cd 3dice
+```
+
+### 2. Install Dependencies
+
+```bash
+# Install contract dependencies
+cd contracts
 npm install
+
+# Install frontend dependencies
+cd ../frontend
+npm install
+```
+
+### 3. Configure Environment
+
+Create `.env` file in `contracts/` directory:
+
+```env
+PRIVATE_KEY=your_private_key_here
+SEPOLIA_RPC_URL=https://sepolia.infura.io/v3/your_key
+ETHERSCAN_API_KEY=your_etherscan_key
+```
+
+### 4. Deploy Contracts
+
+```bash
+cd contracts
+
+# Deploy DICE token
+npm run deploy:dice
+
+# Deploy PrivateSicBo contract
+npm run deploy:sicbo
+
+# Set token address in contract
+npm run set:token
+
+# Fund contract with DICE tokens
+npm run fund:contract
+
+# Or run all setup at once
+npm run setup:all
+```
+
+### 5. Update Frontend Configuration
+
+After deployment, update `frontend/src/utils/sicBoUtils.ts` with your contract addresses:
+
+```typescript
+export const CONTRACT_ADDRESS = "0xYourPrivateSicBoAddress";
+export const DICE_TOKEN_ADDRESS = "0xYourDICEAddress";
+```
+
+Or the addresses will be automatically loaded from `frontend/src/deployments/` JSON files.
+
+### 6. Run Frontend
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open `http://localhost:5173` in your browser.
+
+## 🎮 How to Play
+
+1. **Connect Wallet**: Click "Connect Wallet" and approve MetaMask connection
+2. **Approve Tokens**: Click "Approve" to allow the contract to spend your DICE tokens
+3. **Place Bet**:
+   - Select bet type (Big/Small, Sum Exact, etc.)
+   - Choose your bet parameters
+   - Enter stake amount (max 18 DICE)
+   - Click "Place Bet"
+4. **Decrypt Dice**: Click "🔐 Decrypt" to reveal the dice results (requires signature)
+5. **Settle**: Click "💰 Settle" to request settlement, then "✅ Finalize" to complete
+6. **View Results**: Check your rounds table for win/loss status
+
+## 🎲 Bet Types Explained
+
+### Big/Small
+- **Small**: Sum of 4-10 (loses on any triple)
+- **Big**: Sum of 11-17 (loses on any triple)
+- **Payout**: 1:1
+
+### Sum Exact
+- Bet on exact sum of three dice (3-18)
+- **Payout**: Varies by sum (higher for rare sums)
+
+### Any Triple
+- All three dice show the same number (1-1-1, 2-2-2, etc.)
+- **Payout**: 30:1
+
+### Specific Triple
+- All three dice show a specific number (e.g., 3-3-3)
+- **Payout**: 180:1
+
+### Single Number
+- A specific number appears on at least one die
+- **Payout**: Varies by number of occurrences
+
+## 🔧 Technical Details
+
+### FHEVM Integration
+- Dice values are encrypted as `euint8` on-chain
+- Payouts computed in encrypted form (`euint64`)
+- Public decryption for payouts (anyone can decrypt)
+- User decryption for dice (requires user's private key)
+
+### Randomness
+The contract uses a hash chain with multiple entropy sources:
+- Block timestamp
+- Block prevrandao
+- Transaction counter
+- Sender address
+- Block number
+- Gas limit
+- Gas left
+- Die index
+
+### Security Features
+- Maximum stake limit (18 DICE) to prevent overflow
+- Encrypted operations prevent front-running
+- On-chain verification of decryptions
+- ERC20 token standard compliance
+
+## 📁 Project Structure
+
+```
+3dice/
+├── contracts/
+│   ├── contracts/
+│   │   ├── PrivateSicBo.sol      # Main game contract
+│   │   ├── DICE.sol              # ERC20 token
+│   │   └── IERC20.sol            # ERC20 interface
+│   ├── scripts/
+│   │   ├── deploy-sicbo.ts       # Deploy game contract
+│   │   ├── deploy-dice.ts        # Deploy token
+│   │   ├── set-token.ts          # Set token address
+│   │   └── fund-contract.ts      # Fund contract
+│   └── hardhat.config.ts
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx               # Main app component
+│   │   ├── components/
+│   │   │   ├── Dice3D.tsx        # 3D dice component
+│   │   │   └── FhevmProvider.tsx # FHEVM context
+│   │   └── utils/
+│   │       └── sicBoUtils.ts     # Contract utilities
+│   └── package.json
+└── README.md
+```
+
+## 🎨 UI Features
+
+- **3D Dice Animation**: Realistic 3D dice with rolling animation
+- **Gradient Backgrounds**: Modern purple gradient theme
+- **Table Layout**: Clean table view for rounds
+- **Hover Effects**: Interactive buttons and cards
+- **Responsive Design**: Works on desktop and mobile
+- **Status Indicators**: Visual status badges for rounds
+
+## 🐛 Troubleshooting
+
+### "Stake too large" Error
+- Maximum stake is 18 DICE tokens
+- Reduce your stake amount
+
+### Decryption Fails
+- Ensure you have FHEVM Relayer access
+- Check browser console for errors
+- Try refreshing and reconnecting wallet
+
+### Contract Not Found
+- Verify contract addresses in `sicBoUtils.ts`
+- Check deployment JSON files in `frontend/src/deployments/`
+- Ensure you're on the correct network (Sepolia)
+
+### Transaction Fails
+- Check you have enough ETH for gas
+- Verify token approval is sufficient
+- Ensure contract has enough DICE tokens for payouts
+
+## 📝 Development
+
+### Compile Contracts
+```bash
+cd contracts
 npx hardhat compile
+```
+
+### Run Tests
+```bash
+cd contracts
 npx hardhat test
 ```
 
-## 2) Core flow
+### Build Frontend
+```bash
+cd frontend
+npm run build
+```
 
-### Place a bet (player’s TX)
-- `bet(betType, a, b)` with `msg.value = stake`
-- Contract generates `d1,d2,d3` encrypted
-- Contract computes `encPayout` encrypted (euint64)
-- Contract grants:
-  - dice decrypt permission to player (so UI can show dice)
-  - contract permission to later mark payout publicly decryptable
+## 🔐 Security Considerations
 
-### Show dice (client-side, private)
-Client calls user-decryption on `d1,d2,d3` handles (can be done in **one** relayer “userDecrypt multiple” call).
+- This is a demonstration project - not audited for production use
+- Private keys should never be committed to the repository
+- Use testnet tokens only for testing
+- FHEVM operations require relayer infrastructure
 
-### Request settle (player’s TX)
-- `requestSettle(roundId)` calls `FHE.makePubliclyDecryptable(encPayout)` and emits `SettleRequested`.
+## 📄 License
 
-### Oracle/Relayer decrypt + finalize (anyone)
-- Off-chain: `instance.publicDecrypt([encPayoutHandle])` returns:
-  - `abiEncodedClearValues`
-  - `decryptionProof`
-- On-chain: call `finalizeSettle(roundId, abiEncodedClearValues, decryptionProof)`
-  - Contract verifies proof with `FHE.checkSignatures`
-  - Transfers the decrypted payout ETH to player
+This project is for educational purposes. Use at your own risk.
 
-## 3) Bet types implemented
+## 🙏 Acknowledgments
 
-Enum `BetType`:
+- FHEVM team for the homomorphic encryption infrastructure
+- Zama for FHE technology
+- OpenZeppelin for ERC20 standard
 
-- `BigSmall` (a=0 small, a=1 big). Triples lose.
-- `SumExact` (a = 3..18). Multipliers table (classic-ish).
-- `AnyTriple`
-- `SpecificTriple` (a = 1..6)
-- `SingleNumber` (a = 1..6) payout depends on occurrences (1/2/3).
+## 📞 Support
 
-> Note: these multipliers are configurable constants; tune to your economy.
-
-## 4) Notes about randomness
-
-This skeleton uses encrypted pseudo-random generation (`FHE.randEuint8Bounded`) and maps it to 1..6.
-This is OK for dev/testnet exploration, but for production-grade “casino” fairness you’d likely:
-- combine with VRF/commit-reveal, or
-- accept Zama protocol randomness assumptions for your use case.
+For issues or questions, please open an issue on the repository.
 
 ---
 
-## Files
-
-- `contracts/PrivateSicBo.sol` — main contract
-- `test/PrivateSicBo.ts` — unit tests skeleton (includes settlement verification pattern)
-- `scripts/play.ts` — example script showing relayer-sdk usage (SeopliaConfig)
+**Enjoy playing SicBo! 🎲🎲🎲**

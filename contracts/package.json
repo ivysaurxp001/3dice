@@ -4,6 +4,11 @@
   "scripts": {
     "compile": "hardhat compile",
     "deploy:hardhat": "hardhat run scripts/deploy.ts --network hardhat",
+    "deploy:sicbo": "hardhat run scripts/deploy-sicbo.ts --network sepolia",
+    "deploy:dice": "hardhat run scripts/deploy-dice.ts --network sepolia",
+    "set:token": "hardhat run scripts/set-token.ts --network sepolia",
+    "fund:contract": "hardhat run scripts/fund-contract.ts --network sepolia",
+    "setup:all": "npm run deploy:dice && npm run set:token && npm run fund:contract",
     "test": "hardhat test"
   },
   "devDependencies": {
